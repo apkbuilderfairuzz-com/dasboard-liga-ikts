@@ -16,6 +16,8 @@ const AppState = {
   dashboardSearchTimer: null,
   dataSearchTimer: null,
   pendingImageExport: null,
+  imageExportBusy:false,
+  loadedDashboardRequestId:0,
   tableData: {},
   tablePages: {},
   tableTotals: {},
@@ -343,6 +345,7 @@ function loadDashboardData(override) {
       setLoading(false);
       if (!res || !res.success) { showToast('Gagal memuat dashboard', (res && res.message) || 'Periksa koneksi.', 'error'); return; }
       AppState.dashboardData = res.data;
+      AppState.loadedDashboardRequestId=requestId;
       renderDashboard(res.data);
       if (AppState.pendingImageExport) {
         const format = AppState.pendingImageExport;
@@ -873,24 +876,95 @@ function buildDataExportTableMarkup(rows) {
     ['Komplain', r => numberFormat(r.komplain)],
     ['Fulfillment', r => displayMetric(r, 'fulfillment')]
   ];
-  return '<div class="excel-table-wrap export-full-table-wrap"><table class="excel-store-table export-full-table"><thead><tr><th>No.</th>' +
+  return '<div class="export-full-table-wrap"><table class="export-full-table"><colgroup>' + [3,5.7,11.7,8.3,12.3,8.5,6,6.5,3.3,6.5,5,4.2,5.2,4.5,4.8,4.5].map(w=>'<col style="width:'+w+'%">').join('') + '</colgroup><thead><tr><th class="export-row-number">No.</th>' +
     cols.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' +
-    (rows || []).map((r, i) => '<tr><td class="excel-rownum">' + (i + 1) + '</td>' +
+    (rows || []).map((r, i) => '<tr><td class="export-row-number">' + (i + 1) + '</td>' +
       cols.map(c => '<td>' + (c[0] === 'IKTS' ? c[1](r) : escapeHtml(String(c[1](r) ?? '–'))) + '</td>').join('') +
     '</tr>').join('') + '</tbody></table></div>';
 }
 
+// Membuat area ekspor khusus: selalu lebar desktop, isi lengkap, tanpa posisi sticky.
+function exportSheetHeader(title, subtitle) {
+  return '<header class="image-sheet-header"><div class="image-sheet-brand"><b>S</b><div><small>SAPA PERFORMANCE SYSTEM</small><h1>' + escapeHtml(title) + '</h1></div></div><span>' + escapeHtml(subtitle || '') + '</span></header>';
+}
+function exportFilterCaption(filters) {
+  const f = filters || {};
+  const parts = [f.branch && 'Cabang: ' + f.branch, f.ac && 'AC: ' + f.ac, f.am && 'AM: ' + f.am, f.status && 'IKTS: ' + f.status, f.search && 'Pencarian: ' + f.search].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Semua toko sesuai periode';
+}
+function exportDataSection(rows, date, caption) {
+  return '<section class="image-sheet-data"><div class="image-sheet-data-heading"><div><h2>Data Toko</h2><p>' + escapeHtml(numberFormat(rows.length) + ' toko · ' + (date || '–')) + '</p></div><p>' + escapeHtml(caption || '') + '</p></div>' + (rows.length ? buildDataExportTableMarkup(rows) : '<p class="export-empty">Tidak ada toko untuk filter ini.</p>') + '</section>';
+}
+function makeImageSheet(kind) {
+  const sheet = document.createElement('section');
+  sheet.className = 'ikts-image-sheet ' + (kind === 'dashboard' ? 'ikts-image-dashboard' : 'ikts-image-data');
+  sheet.setAttribute('aria-hidden','true');
+  // Gaya tema ditentukan secara eksplisit agar gambar tetap terbaca dalam mode gelap.
+  sheet.setAttribute('data-theme','light');
+  return sheet;
+}
+function appendExportOverview(sheet, source) {
+  const overview = source.querySelector('.ikts-overview').cloneNode(true);
+  overview.querySelectorAll('.dashboard-filters, .ikts-inline-nav, .welcome-profile, .summary-link').forEach(el => el.remove());
+  // Tombol KPI WINNER/LOSER tetap tampak di ringkasan, tetapi tidak aktif di gambar.
+  overview.querySelectorAll('button').forEach(el => {
+    const replacement = document.createElement('article');
+    replacement.className = el.className;
+    replacement.innerHTML = el.innerHTML;
+    el.replaceWith(replacement);
+  });
+  const exportTones = {winnerCount:'export-kpi-winner', loserCount:'export-kpi-loser', lateValue:'export-kpi-loser'};
+  Object.keys(exportTones).forEach(id=>{const el=overview.querySelector('#'+id);if(el)el.classList.add(exportTones[id]);});
+  overview.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+  sheet.appendChild(overview);
+}
+function assertFullExportRows(rows, total) {
+  if (!Array.isArray(rows)) throw new Error('Data toko tidak tersedia.');
+  if (Number(total ?? rows.length) > rows.length) throw new Error('Data melebihi batas muat 1.000 toko. Persempit filter agar seluruh hasil dapat diekspor.');
+}
+async function renderImageSheet(sheet, format, prefix) {
+  if (typeof html2canvas === 'undefined') throw new Error('Pustaka gambar belum dimuat.');
+  const host = document.createElement('div');
+  host.className = 'ikts-image-export-host';
+  host.setAttribute('aria-hidden','true');
+  host.appendChild(sheet);
+  document.body.appendChild(host);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const width = Math.ceil(sheet.getBoundingClientRect().width);
+    const height = Math.ceil(Math.max(sheet.scrollHeight, sheet.getBoundingClientRect().height));
+    // Batasi ukuran kanvas untuk HP; jangan mengunduh hasil yang diam-diam terpotong.
+    const scale = Math.min(1.6, 8192 / Math.max(width,height), Math.sqrt(12500000/(width*height)));
+    if (!Number.isFinite(scale) || scale < 0.46) throw new Error('Gambar terlalu panjang untuk memori perangkat. Persempit filter toko/periode.');
+    const canvas = await html2canvas(sheet, {
+      scale, width, height, windowWidth:width, windowHeight:height,
+      backgroundColor:'#ffffff', useCORS:true, logging:false, scrollX:0, scrollY:0,
+      onclone: doc => {
+        const clone=doc.querySelector('.ikts-image-sheet');
+        // Jangan izinkan posisi sticky dari tabel layar atau animasi 3D terbawa.
+        if(clone) clone.querySelectorAll('th,td').forEach(el=>{
+          el.style.setProperty('position','static','important');
+          el.style.setProperty('left','auto','important');
+          el.style.setProperty('right','auto','important');
+          el.style.setProperty('top','auto','important');
+        });
+      }
+    });
+    if (!canvas || canvas.width < 1 || canvas.height < 1) throw new Error('Kanvas gambar tidak terbentuk.');
+    return await downloadCanvasImage(canvas, format, prefix);
+  } finally { host.remove(); }
+}
+function showImageExportResult(filename, description) {
+  const result = document.getElementById('exportResult');
+  if (result) result.innerHTML = '<div class="surface-card" style="padding:14px"><b>Gambar berhasil dibuat</b><p class="muted" style="font-size:10px">' + escapeHtml(filename) + '</p><span class="muted">Periksa unduhan perangkat.</span></div>';
+  showToast('Export gambar berhasil', description, 'success');
+}
 async function exportDataTableImage(format, fromDashboard = false) {
-  if (!AppState.sessionToken) {
-    showToast('Sesi berakhir', 'Silakan login kembali sebelum mengekspor data.', 'warning');
-    return;
-  }
-  if (typeof html2canvas === 'undefined') {
-    showToast('Export gambar tidak tersedia', 'Pustaka gambar belum dimuat.', 'error');
-    return;
-  }
-
-  const scope = fromDashboard ? 'filtered' : (document.getElementById('dataExportScope') || {}).value || 'all';
+  if (fromDashboard) return exportDashboardImage(format);
+  if (!AppState.sessionToken) { showToast('Sesi berakhir', 'Silakan login kembali sebelum mengekspor data.', 'warning'); return; }
+  if (AppState.imageExportBusy) return;
+  const scope = (document.getElementById('dataExportScope') || {}).value || 'all';
   const filters = {
     periodId: (document.getElementById('dataPeriod') || {}).value || 'ALL',
     sort: (document.getElementById('dataSort') || {}).value || 'ontime_desc'
@@ -901,142 +975,74 @@ async function exportDataTableImage(format, fromDashboard = false) {
     filters.ac = (document.getElementById('dataAC') || {}).value || '';
     filters.am = (document.getElementById('dataAM') || {}).value || '';
     filters.search = (document.getElementById('dataSearch') || {}).value || '';
-  } else {
-    filters.status = '';
-    filters.branch = '';
-    filters.ac = '';
-    filters.am = '';
-    filters.search = '';
-    filters.sort = 'ontime_desc';
-  }
-
-  if (fromDashboard) Object.assign(filters, AppState.currentFilters, {sort:'ontime_desc'});
-
-  let exportHost = null;
-  setLoading(true);
+  } else Object.assign(filters,{status:'',branch:'',ac:'',am:'',search:'',sort:'ontime_desc'});
+  AppState.imageExportBusy = true; setLoading(true,'Menyiapkan seluruh tabel...');
   try {
-    const result = await new Promise((resolve, reject) => {
-      google.script.run
-        .withSuccessHandler(resolve)
-        .withFailureHandler(reject)
-        .getDataRows(AppState.sessionToken, filters);
-    });
-    if (!result || !result.success || !result.data) {
-      throw new Error((result && result.message) || 'Data toko tidak berhasil dimuat.');
-    }
-
+    const result = await new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getDataRows(AppState.sessionToken,filters));
+    if (!result || !result.success || !result.data) throw new Error((result && result.message) || 'Data toko tidak berhasil dimuat.');
     const rows = result.data.rows || [];
+    assertFullExportRows(rows,result.data.total);
     if (!rows.length) throw new Error('Tidak ada data toko untuk cakupan ekspor ini.');
-
-    if (Number(result.data.total || rows.length) > rows.length) throw new Error('Hasil lebih dari batas 1.000 toko. Persempit filter sebelum ekspor lengkap.');
-    const source = document.getElementById(fromDashboard ? 'dashboardStoreExport' : 'dataTableExport');
-    if (!source) throw new Error('Area Data Toko tidak ditemukan.');
-
-    exportHost = document.createElement('div');
-    exportHost.className = 'data-image-export-host';
-    exportHost.style.cssText = 'position:absolute;left:-100000px;top:0;z-index:-1;background:#fff;padding:0;margin:0;width:max-content;max-width:none;';
-    const clone = source.cloneNode(true);
-    clone.id = 'dataTableExportImageClone';
-    clone.style.cssText += ';display:block;width:max-content;min-width:1500px;max-width:none;padding:24px;background:#fff;color:#20242b;overflow:visible;';
-    const actions = clone.querySelector('.heading-actions');
-    if (actions) actions.remove();
-    const controls = clone.querySelector('.data-search-panel');
-    if (controls) controls.remove();
-    const count = clone.querySelector(fromDashboard ? '#dashboardTablePeriodLabel' : '#dataCount');
-    if (count) count.textContent = rows.length + ' toko · ' + (result.data.period ? dateLabel(result.data.period.tanggal_laporan) : 'Periode terpilih');
-    const hint = clone.querySelector('.table-meta span:last-child');
-    if (hint) hint.textContent = scope === 'all' ? 'Seluruh toko dalam periode' : 'Sesuai filter aktif';
-    const tableContainer = clone.querySelector(fromDashboard ? '#dashboardStoreRows' : '#dataTableContainer');
-    if (!tableContainer) throw new Error('Tabel Data Toko tidak ditemukan.');
-    tableContainer.innerHTML = buildDataExportTableMarkup(rows);
-    tableContainer.style.cssText = 'width:max-content;min-width:100%;max-width:none;overflow:visible;border:1px solid #dce1e7;border-radius:12px;background:#fff;';
-    const tableWrap = tableContainer.querySelector('.excel-table-wrap');
-    if (tableWrap) tableWrap.style.cssText = 'width:max-content;min-width:100%;max-width:none;overflow:visible;border:0;border-radius:0;background:#fff;';
-    const table = tableContainer.querySelector('.excel-store-table');
-    if (table) table.style.cssText = 'width:max-content;min-width:1450px;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;';
-    clone.querySelectorAll('th').forEach(el => el.style.cssText += ';position:static;white-space:nowrap;background:#f1f3f6;color:#303844;padding:10px 12px;border:1px solid #dce1e7;');
-    clone.querySelectorAll('td').forEach(el => el.style.cssText += ';white-space:nowrap;padding:8px 12px;border:1px solid #e3e7eb;color:#20242b;');
-    const heading = clone.querySelector('.page-heading');
-    if (heading) heading.style.cssText += ';width:max-content;min-width:100%;';
-    exportHost.appendChild(clone);
-    document.body.appendChild(exportHost);
-
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const width = Math.ceil(Math.max(clone.scrollWidth, clone.getBoundingClientRect().width, 1500));
-    const height = Math.ceil(Math.max(clone.scrollHeight, clone.getBoundingClientRect().height));
-    const scale = rows.length > 300 ? 0.8 : (rows.length > 150 ? 0.95 : 1.15);
-    const canvas = await html2canvas(clone, {
-      scale: scale,
-      backgroundColor: '#ffffff',
-      useCORS: true,
-      logging: false,
-      width: width,
-      height: height,
-      windowWidth: width,
-      windowHeight: height,
-      scrollX: 0,
-      scrollY: 0
-    });
-    const mime = format === 'jpg' || format === 'jpeg' ? 'image/jpeg' : 'image/png';
-    const dataUrl = canvas.toDataURL(mime, 0.93);
-    const filename = downloadCanvasImage(canvas, format, 'DATA_TOKO_LENGKAP');
-    showToast('Export lengkap berhasil', rows.length + ' toko dan seluruh indikator diunduh ke perangkat.', 'success');
-    const resultPanel = document.getElementById('exportResult');
-    if (resultPanel) resultPanel.innerHTML = '<div class="surface-card" style="padding:14px"><b>Gambar lengkap berhasil diunduh</b><p class="muted" style="font-size:10px">' + escapeHtml(filename) + '</p><span class="muted">Periksa folder Download, lalu simpan ke Galeri jika diperlukan.</span></div>';
-  } catch (err) {
-    showToast('Export gambar gagal', err && err.message ? err.message : 'Tidak dapat membuat gambar lengkap.', 'error');
-  } finally {
-    if (exportHost && exportHost.parentNode) exportHost.parentNode.removeChild(exportHost);
-    setLoading(false);
-  }
+    const date = result.data.period ? dateLabel(result.data.period.tanggal_laporan) : '–';
+    const sheet=makeImageSheet('data');
+    sheet.innerHTML=exportSheetHeader('Data Toko IKTS',date)+exportDataSection(rows,date,scope==='all'?'Seluruh toko dalam periode':exportFilterCaption(filters));
+    const filename=await renderImageSheet(sheet,format,'DATA_TOKO_LENGKAP');
+    showImageExportResult(filename,numberFormat(rows.length)+' toko, seluruh kolom.');
+  } catch(err) { showToast('Export gambar gagal',err.message||'Tidak dapat membuat gambar.', 'error'); }
+  finally { AppState.imageExportBusy=false; setLoading(false); }
 }
-
 function exportDashboardImage(format) {
+  if (!AppState.sessionToken) {showToast('Sesi berakhir','Silakan login kembali.','warning');return;}
   if (!document.getElementById('dashboardPage')) {
     AppState.pendingImageExport = format;
     navigateTo('dashboard', { noHistory: true });
     return;
   }
-  captureDashboardImage(format);
+  return captureDashboardImage(format);
 }
 function downloadCanvasImage(canvas, format, prefix) {
   const normalized = String(format || 'png').toLowerCase();
   const isJpg = normalized === 'jpg' || normalized === 'jpeg';
   const mime = isJpg ? 'image/jpeg' : 'image/png';
   const extension = isJpg ? 'jpg' : 'png';
-  const filename = (prefix || 'DASHBOARD_IKTS') + '_' +
-    new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15) + '.' + extension;
-  canvas.toBlob(function(blob) {
-    if (!blob) { showToast('Unduhan gagal', 'Browser tidak dapat membuat file gambar.', 'error'); return; }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.style.display = 'none';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(function() { URL.revokeObjectURL(url); }, 30000);
-  }, mime, 0.93);
-  return filename;
+  const filename = (prefix || 'DASHBOARD_IKTS') + '_' + new Date().toISOString().replace(/[-:]/g,'').replace('T','_').slice(0,15) + '.' + extension;
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+    if (!blob) {reject(new Error('Browser tidak dapat membuat file gambar.'));return;}
+    let url;
+    try {
+      url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;link.download=filename;link.style.display='none';
+      document.body.appendChild(link);link.click();link.remove();
+      window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+      resolve(filename);
+    } catch(err){if(url)URL.revokeObjectURL(url);reject(err);}
+  },mime,0.94));
 }
 async function captureDashboardImage(format) {
-  const target = document.getElementById('dashboardPage');
-  if (!target || typeof html2canvas === 'undefined') { showToast('Export gambar tidak tersedia', 'Pustaka gambar belum dimuat.', 'error'); return; }
+  const source=document.getElementById('dashboardPage');
+  if(!source||!AppState.dashboardData||AppState.loadedDashboardRequestId!==AppState.dashboardRequestId){showToast('Dashboard belum siap','Tunggu data selesai dimuat.','warning');return;}
+  if(AppState.imageExportBusy)return;
+  AppState.imageExportBusy=true;setLoading(true,'Menyiapkan dashboard dan seluruh toko...');
   try {
-    setLoading(true, 'Menyiapkan gambar untuk diunduh...');
-    const canvas = await html2canvas(target, {
-      scale: 1.6, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-      useCORS: true, logging: false, windowWidth: Math.max(document.documentElement.clientWidth, target.scrollWidth)
-    });
-    const filename = downloadCanvasImage(canvas, format, 'DASHBOARD_IKTS');
-    const result = document.getElementById('exportResult');
-    if (result) result.innerHTML = '<div class="surface-card" style="padding:14px"><b>Gambar berhasil diunduh</b><p class="muted" style="font-size:10px">' + escapeHtml(filename) + '</p><span class="muted">Periksa folder Download, lalu simpan ke Galeri jika diperlukan.</span></div>';
-    showToast('Export gambar berhasil', 'File diunduh ke perangkat Anda.', 'success');
-  } catch (err) { showToast('Export gambar gagal', err.message, 'error'); }
-  finally { setLoading(false); }
+    // Gunakan snapshot yang sama dengan kartu KPI. Seluruh hasil filter, bukan hanya halaman tabel saat ini.
+    const data=AppState.dashboardData;
+    const rows=(AppState.tableData.dashboardStoreRows || []).slice();
+    assertFullExportRows(rows,data.totalRows ?? (data.summary||{}).totalStores);
+    const date=dateLabel((data.selectedPeriod||{}).tanggal_laporan);
+    const sheet=makeImageSheet('dashboard');
+    sheet.innerHTML=exportSheetHeader('Dashboard Monitoring IKTS',date);
+    appendExportOverview(sheet,source);
+    const filter=document.createElement('div');
+    filter.className='image-sheet-filter';
+    filter.textContent=exportFilterCaption(AppState.currentFilters);
+    sheet.appendChild(filter);
+    sheet.insertAdjacentHTML('beforeend',exportDataSection(rows,date,'Sesuai filter aktif'));
+    const filename=await renderImageSheet(sheet,format,'DASHBOARD_IKTS_LENGKAP');
+    showImageExportResult(filename,'Dashboard, 8 KPI, '+numberFormat(rows.length)+' toko dan semua kolom.');
+  } catch(err) {showToast('Export gambar gagal',err.message||'Tidak dapat membuat gambar.', 'error');}
+  finally {AppState.imageExportBusy=false;setLoading(false);}
 }
-
 function loadMasterPage() {
   setLoading(true);
   google.script.run.withSuccessHandler(function (res) {

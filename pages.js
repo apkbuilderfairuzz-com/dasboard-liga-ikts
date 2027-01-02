@@ -1,5 +1,5 @@
 /* Template asli, tanpa data operasional. */
-const APP_VERSION = '1.2.1 GitHub';
+const APP_VERSION = '1.3.0 GitHub';
 function buildPageHtml_(page) {
   switch (page) {
     case 'login': return buildLoginPage_();
@@ -49,6 +49,13 @@ function buildLoginPage_() {
 function buildDashboardPage_() {
   return `
     <section class="page-shell ikts-dashboard-page" id="dashboardPage">
+      <div class="dashboard-export-bar" data-html2canvas-ignore="true">
+        <span class="export-bar-label"><i class="bi bi-image-fill"></i> Export Dashboard Lengkap</span>
+        <div class="dashboard-export-actions">
+          <button type="button" class="btn-outline export-dashboard-button" onclick="exportDashboardImage('png')" aria-label="Unduh dashboard dan semua data toko dalam PNG"><i class="bi bi-download"></i> PNG</button>
+          <button type="button" class="btn-outline export-dashboard-button" onclick="exportDashboardImage('jpg')" aria-label="Unduh dashboard dan semua data toko dalam JPG"><i class="bi bi-download"></i> JPG</button>
+        </div>
+      </div>
       <div class="ikts-overview">
         <div class="ikts-overview-left">
       <header class="dashboard-welcome">
@@ -106,8 +113,6 @@ function buildDashboardPage_() {
         <div class="page-heading ikts-data-heading">
           <div><p class="eyebrow">DATA MANAGEMENT</p><h1>Data Toko</h1><p class="muted">Cari, urutkan, dan analisis indikator per toko.</p></div>
           <div class="heading-actions" data-html2canvas-ignore="true">
-            <button class="btn-outline btn-export-image" onclick="exportDataTableImage('png',true)" aria-label="Unduh tabel lengkap PNG"><i class="bi bi-image"></i> PNG</button>
-            <button class="btn-outline btn-export-image" onclick="exportDataTableImage('jpg',true)" aria-label="Unduh tabel lengkap JPG"><i class="bi bi-image"></i> JPG</button>
             <button class="btn-text" onclick="openDashboardStores()">Detail <i class="bi bi-chevron-right"></i></button>
           </div>
         </div>

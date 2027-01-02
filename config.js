@@ -1,4 +1,6 @@
+// Isi URL Web App Google Apps Script (/exec). Tidak ada password atau ID spreadsheet.
 window.IKTS_CONFIG = Object.freeze({
-  GAS_URL: "https://script.google.com/macros/s/AKfycbzNjWfqgCEKuf0BekSa7m356Txd7UaFcjh8j8oHgAeJUyiGTQFhFK7CIKb48tuQ_oo5hA/exec",
+  GAS_URL: "",
+  // auto: uji jalur HTTP; gunakan bridge GAS jika browser menolak CORS.
   TRANSPORT: "auto"
 });
