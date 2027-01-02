@@ -6,7 +6,6 @@ const AppState = {
   sessionToken: null,
   userName: 'Admin',
   adminUsername: 'admin',
-  charts: {},
   dashboardData: null,
   currentFilters: { periodId: 'ALL', branch: '', ac: '', am: '', status: '', search: '', metric: 'pct_ontime' },
   selectedFile: null,
@@ -21,8 +20,6 @@ const AppState = {
   tablePages: {},
   tableTotals: {},
   lastExportImage: null,
-  dashboardStoreMode: 'priority',
-  dashboardStoreQuery: '',
   pendingDataFilters: null,
   dataRequestId: 0,
   dashboardRequestId: 0
@@ -94,6 +91,7 @@ function injectPage(pageName, html) {
 
   const root = document.getElementById('appRoot');
   root.classList.toggle('auth-mode', pageName === 'login');
+  root.classList.toggle('ikts-dashboard-mode', pageName === 'dashboard');
   document.getElementById('topbar').classList.toggle('hidden', pageName === 'login');
   document.getElementById('sidebar').classList.toggle('hidden', pageName === 'login' || !AppState.sessionToken);
   document.getElementById('topbarPageTitle').textContent = PAGE_TITLES[pageName] || 'DASHBOARD IKTS';
@@ -110,8 +108,6 @@ function injectPage(pageName, html) {
   closeMobileMenu();
 
   if (pageName === 'dashboard') {
-    AppState.dashboardStoreMode = 'priority';
-    AppState.dashboardStoreQuery = '';
     AppState.tablePages.dashboardStoreRows = 1;
     loadDashboardData(AppState.currentFilters);
   }
@@ -398,7 +394,7 @@ function renderDashboard(data) {
   const filterContext = document.getElementById('filterContext');
   if (filterContext) {
     const f = AppState.currentFilters;
-    const other = [f.ac, f.am, f.status, f.search].filter(Boolean).length;
+    const other = [f.ac, f.am, f.status, f.search, f.periodId !== 'ALL' && f.periodId].filter(Boolean).length;
     filterContext.textContent = (f.branch || 'Semua cabang') + (other ? ' · ' + other + ' filter' : '');
   }
   if (data.empty) {
@@ -410,7 +406,7 @@ function renderDashboard(data) {
     document.getElementById('onTimeValue').textContent = '0';
     document.getElementById('lateValue').textContent = '0';
     document.getElementById('spdValue').textContent = '–';
-    document.getElementById('stdValue').textContent = '–';
+    document.getElementById('ontimeRateValue').textContent = '–';
     document.getElementById('winnerShare').textContent = 'Belum ada data';
     document.getElementById('loserShare').textContent = 'Belum ada data';
     document.getElementById('winnerPeriod').textContent = 'Belum tersedia';
@@ -418,13 +414,6 @@ function renderDashboard(data) {
     document.getElementById('complaintNote').textContent = 'Total komplain';
     document.getElementById('dashboardTablePeriodLabel').textContent = 'Belum ada periode data';
     renderDashboardStores(data);
-    document.getElementById('insightList').innerHTML = '<div class="empty-inline">Unggah file Excel pertama untuk memulai analisis.</div>';
-    document.getElementById('estimateList').innerHTML = '<div class="empty-inline">Best Estimate akan tersedia setelah minimal dua tanggal data valid.</div>';
-    document.getElementById('periodLabel').textContent = 'Belum ada periode data';
-    destroyCharts();
-    renderGauge('gaugeOnTime', null, '–', true);
-    renderGauge('gaugeLate', null, '–', true);
-    renderGauge('gaugeFulfillment', null, '–', false);
     return;
   }
 
@@ -441,119 +430,19 @@ function renderDashboard(data) {
   document.getElementById('complaintCount').textContent = numberFormat(s.complaints);
   document.getElementById('complaintNote').textContent = 'Dari ' + numberFormat(s.totalStores) + ' toko terpilih';
   document.getElementById('spdValue').textContent = numberFormat(s.spdAverage, 2);
-  document.getElementById('stdValue').textContent = numberFormat(s.stdAverage, 2);
+  // Rasio total On Time terhadap total order pada pilihan filter aktif.
+  const orderTotal = Number(s.totalOrder);
+  const orderOnTime = Number(s.onTime);
+  document.getElementById('ontimeRateValue').textContent =
+    Number.isFinite(orderTotal) && orderTotal > 0 && s.onTime != null && Number.isFinite(orderOnTime)
+      ? (orderOnTime / orderTotal * 100).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + '%'
+      : '–';
   document.getElementById('totalOrderValue').textContent = numberFormat(s.totalOrder);
   document.getElementById('onTimeValue').textContent = numberFormat(s.onTime);
   document.getElementById('lateValue').textContent = numberFormat(s.late);
   document.getElementById('orderSubtext').textContent = numberFormat(s.totalStores) + ' toko pada tanggal data';
-  document.getElementById('gaugeOnTimeValue').textContent = percentFormat(s.onTimeRate);
-  document.getElementById('gaugeLateValue').textContent = percentFormat(s.lateRate);
-  document.getElementById('gaugeFulfillmentValue').textContent = s.fulfillmentAverage === null ? '–' : numberFormat(s.fulfillmentAverage, 2);
-  document.getElementById('fulfillmentCaption').textContent = 'Nilai sumber · satuan belum dikonfirmasi';
-
-  renderGauge('gaugeOnTime', s.onTimeRate, percentFormat(s.onTimeRate), true);
-  renderGauge('gaugeLate', s.lateRate, percentFormat(s.lateRate), true);
-  renderGauge('gaugeFulfillment', null, numberFormat(s.fulfillmentAverage, 2), false);
-  renderCharts(data);
-  renderInsights(data.insights || []);
-  renderEstimates(data.estimates || {});
   AppState.tablePages.dashboardStoreRows = 1;
   renderDashboardStores(data);
-}
-
-function destroyCharts() {
-  Object.keys(AppState.charts).forEach(function (key) {
-    try { AppState.charts[key].destroy(); } catch (e) {}
-    delete AppState.charts[key];
-  });
-}
-function chartTextColor() {
-  return getComputedStyle(document.documentElement).getPropertyValue('--muted').trim() || '#a7adb6';
-}
-function chartGridColor() {
-  return getComputedStyle(document.documentElement).getPropertyValue('--line').trim() || 'rgba(255,255,255,.1)';
-}
-function renderGauge(canvasId, value, display, showProgress) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || typeof Chart === 'undefined') return;
-  if (AppState.charts[canvasId]) AppState.charts[canvasId].destroy();
-  const v = showProgress && value !== null && Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 0;
-  AppState.charts[canvasId] = new Chart(canvas, {
-    type: 'doughnut',
-    data: { datasets: [{ data: [v, 100 - v], backgroundColor: [canvasId === 'gaugeLate' ? '#d65a5a' : '#5c94ef', chartGridColor()], borderWidth: 0, hoverOffset: 0 }] },
-    options: { responsive: true, maintainAspectRatio: false, rotation: 270, circumference: 180, cutout: '83%',
-      plugins: { legend: { display: false }, tooltip: { enabled: false } },
-      animation: { duration: 550 }
-    }
-  });
-  const valueId = canvasId === 'gaugeOnTime' ? 'gaugeOnTimeValue' : canvasId === 'gaugeLate' ? 'gaugeLateValue' : 'gaugeFulfillmentValue';
-  const valueEl = document.getElementById(valueId);
-  if (valueEl && display !== undefined) valueEl.textContent = display;
-}
-
-function renderCharts(data) {
-  if (typeof Chart === 'undefined') return;
-  const trend = data.trend || [];
-  const labels = trend.map(t => dateLabel(t.date));
-  const common = { responsive: true, maintainAspectRatio: false, interaction: { intersect: false, mode: 'index' }, plugins: { legend: { labels: { color: chartTextColor(), usePointStyle: true, boxWidth: 7, font: { size: 9 } } } }, scales: { x: { ticks: { color: chartTextColor(), font: { size: 8 }, maxRotation: 0 }, grid: { display: false } }, y: { ticks: { color: chartTextColor(), font: { size: 8 } }, grid: { color: chartGridColor() }, border: { display: false } } } };
-  const make = function (id, config) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (AppState.charts[id]) AppState.charts[id].destroy();
-    AppState.charts[id] = new Chart(el, config);
-  };
-  make('trendOnTimeChart', {
-    type: 'line',
-    data: { labels: labels, datasets: [{ label: '%Ontime', data: trend.map(t => t.onTimeRate), borderColor: '#5c94ef', backgroundColor: 'rgba(92,148,239,.13)', fill: true, tension: .32, borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#5c94ef' }] },
-    options: Object.assign({}, common, { plugins: Object.assign({}, common.plugins, { legend: { display: false } }), scales: Object.assign({}, common.scales, { y: { min: 0, max: 100, ticks: { color: chartTextColor(), callback: v => v + '%', font: { size: 8 } }, grid: { color: chartGridColor() } } }) })
-  });
-  make('orderChart', {
-    type: 'bar',
-    data: { labels: labels, datasets: [
-      { label: 'On Time', data: trend.map(t => t.onTime), backgroundColor: '#5c94ef', borderRadius: 4, maxBarThickness: 18 },
-      { label: 'Late', data: trend.map(t => t.late), backgroundColor: '#d65a5a', borderRadius: 4, maxBarThickness: 18 }
-    ] },
-    options: Object.assign({}, common, { scales: Object.assign({}, common.scales, { y: { ticks: { color: chartTextColor(), font: { size: 8 }, callback: v => compactNumber(v) }, grid: { color: chartGridColor() } } }) })
-  });
-  make('iktsChart', {
-    type: 'doughnut',
-    data: { labels: ['WINNER', 'LOSER'], datasets: [{ data: [data.summary.winnerCount || 0, data.summary.loserCount || 0], backgroundColor: ['#55b78b', '#d65a5a'], borderWidth: 0, hoverOffset: 4 }] },
-    options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { color: chartTextColor(), padding: 16, usePointStyle: true, font: { size: 9 } } } } }
-  });
-  make('complaintChart', {
-    type: 'line',
-    data: { labels: labels, datasets: [{ label: 'Komplain', data: trend.map(t => t.complaints), borderColor: '#e2ad59', backgroundColor: 'rgba(226,173,89,.12)', fill: true, tension: .28, borderWidth: 2, pointRadius: 3 }] },
-    options: Object.assign({}, common, { plugins: Object.assign({}, common.plugins, { legend: { display: false } }), scales: Object.assign({}, common.scales, { y: { beginAtZero: true, ticks: { color: chartTextColor(), font: { size: 8 }, precision: 0 }, grid: { color: chartGridColor() } } }) })
-  });
-  const caption = document.getElementById('trendCaption');
-  if (caption) caption.textContent = trend.length + ' tanggal data aktif';
-}
-function compactNumber(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return value;
-  if (Math.abs(n) >= 1000000) return (n / 1000000).toFixed(1) + 'M';
-  if (Math.abs(n) >= 1000) return (n / 1000).toFixed(0) + 'K';
-  return n;
-}
-
-function renderInsights(items) {
-  const el = document.getElementById('insightList');
-  if (!el) return;
-  if (!items.length) { el.innerHTML = '<div class="empty-inline">Belum ada insight untuk filter ini.</div>'; return; }
-  el.innerHTML = items.map(function (x) {
-    const icon = x.type === 'good' ? 'bi-arrow-up-right' : x.type === 'warning' ? 'bi-exclamation-triangle' : 'bi-info-circle';
-    return '<div class="insight-item ' + escapeHtml(x.type) + '"><span class="insight-icon"><i class="bi ' + icon + '"></i></span><div><b>' + escapeHtml(x.title) + '</b><p>' + escapeHtml(x.text) + '</p></div></div>';
-  }).join('');
-}
-function renderEstimates(estimates) {
-  const el = document.getElementById('estimateList');
-  if (!el) return;
-  if (!estimates.ready) { el.innerHTML = '<div class="empty-inline">' + escapeHtml(estimates.message || 'Belum cukup data untuk estimasi.') + '</div>'; return; }
-  const important = (estimates.items || []).filter(x => ['Total Order', 'On Time', 'Late', '%Ontime', 'Komplain', 'Toko WINNER'].indexOf(x.label) >= 0);
-  el.innerHTML = important.map(function (x) {
-    let value = x.value === null ? '–' : x.unit === '%' ? percentFormat(x.value) : numberFormat(x.value, 1);
-    return '<div class="estimate-row"><div><span>' + escapeHtml(x.label) + '</span><small>Weighted moving average</small></div><div><strong>' + escapeHtml(value) + '</strong></div></div>';
-  }).join('');
 }
 
 function sourcePercent(value) {
@@ -599,66 +488,30 @@ function renderStoreRow(r) {
 function renderDashboardStores(data) {
   const target = document.getElementById('dashboardStoreRows');
   if (!target || !data) return;
-  const s = data.summary || {};
-  ['priorityStoreCount','topStoreCount','allStoreCount'].forEach((id,i) => {
-    const e = document.getElementById(id);
-    if (e) e.textContent = numberFormat([s.loserCount || 0, s.winnerCount || 0, s.totalStores || 0][i]);
-  });
-  const mode = AppState.dashboardStoreMode;
-  document.querySelectorAll('[data-store-mode]').forEach(b => {
-    const active = b.dataset.storeMode === mode;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-pressed', String(active));
-  });
   if (data.empty) {
-    target.innerHTML = '<div class="table-empty">Belum ada data referensi. <button class="btn-text" onclick="navigateTo(&quot;upload&quot;)">Upload Excel pertama</button></div>';
+    AppState.tableData.dashboardStoreRows = [];
+    AppState.tableTotals.dashboardStoreRows = 0;
+    target.innerHTML = '<div class="table-empty">Belum ada data toko. <button class="btn-text" onclick="navigateTo(&quot;upload&quot;)">Upload Excel pertama</button></div>';
     return;
   }
-  const query = AppState.dashboardStoreQuery.trim().toLowerCase();
-  const all = data.rows || [];
-  if (mode === 'all') {
-    const matches = query ? all.filter(r => String(r.kode_toko || '').toLowerCase().includes(query) || String(r.nama_toko || '').toLowerCase().includes(query)) : all;
-    const total = query ? matches.length : (data.totalRows || all.length);
-    renderStoreTable('dashboardStoreRows', matches, total);
-    if (query && Number(data.totalRows) > all.length) target.insertAdjacentHTML('beforeend', '<p class="store-row-note">Pencarian ringkasan terbatas pada 1.000 baris yang dimuat. Gunakan Data Toko untuk pencarian seluruh sumber.</p>');
-    return;
-  }
-  const total = mode === 'priority' ? s.loserCount || 0 : s.winnerCount || 0;
-  const focus = data.storeFocus || {};
-  const list = focus[mode] || [];
-  const title = mode === 'priority' ? 'LOSER dengan %Ontime terendah' : 'WINNER dengan %Ontime tertinggi';
-  if (!list.length) {
-    target.innerHTML = '<div class="table-empty">Tidak ada toko ' + (mode === 'priority' ? 'LOSER' : 'WINNER') + ' pada filter ini.</div>';
-    return;
-  }
-  target.innerHTML = '<div class="store-row-note">' + list.length + ' dari ' + numberFormat(total) + ' toko · ' + title + '</div>' +
-    '<div class="store-list">' + list.map(renderStoreRow).join('') + '</div>' +
-    '<div class="store-list-footer" data-html2canvas-ignore="true"><button class="btn-text" data-mode="' + mode + '" onclick="openDashboardStores(this.dataset.mode)">Lihat semua ' + (mode === 'priority' ? 'LOSER' : 'WINNER') + ' <i class="bi bi-arrow-right"></i></button></div>';
-}
-function setStoreMode(mode) {
-  if (!['priority','top','all'].includes(mode)) return;
-  AppState.dashboardStoreMode = mode;
-  AppState.dashboardStoreQuery = '';
-  const input = document.getElementById('dashboardStoreSearch');
-  if (input) input.value = '';
-  AppState.tablePages.dashboardStoreRows = 1;
-  renderDashboardStores(AppState.dashboardData);
-}
-function searchDashboardStores(query) {
-  AppState.dashboardStoreMode = 'all';
-  AppState.dashboardStoreQuery = query;
-  AppState.tablePages.dashboardStoreRows = 1;
-  renderDashboardStores(AppState.dashboardData);
+  // Tabel mengikuti filter aktif dan urutan %Ontime tertinggi seperti Data Toko.
+  const rows = (data.rows || []).slice().sort((a,b) => {
+    const av = sourcePercent(a.pct_ontime), bv = sourcePercent(b.pct_ontime);
+    if (av === null && bv !== null) return 1;
+    if (bv === null && av !== null) return -1;
+    return (bv ?? 0) - (av ?? 0) || String(a.nama_toko || a.kode_toko || '').localeCompare(String(b.nama_toko || b.kode_toko || ''), 'id');
+  });
+  renderStoreTable('dashboardStoreRows', rows, data.totalRows ?? rows.length);
 }
 function openDashboardStores(mode) {
   const f = {...AppState.currentFilters};
   if (mode === 'priority') { f.status = 'LOSER'; f.sort = 'ontime_asc'; }
   else if (mode === 'top') { f.status = 'WINNER'; f.sort = 'ontime_desc'; }
-  else { f.search = AppState.dashboardStoreQuery || f.search; f.sort = 'ontime_desc'; }
+  else { f.sort = 'ontime_desc'; }
   AppState.pendingDataFilters = f;
   navigateTo('data');
 }
-function storePageSize(targetId) { return targetId === 'dashboardStoreRows' ? 8 : 15; }
+function storePageSize(targetId) { return targetId === 'dashboardStoreRows' ? 20 : 15; }
 function renderStoreTable(targetId, rows, totalCount) {
   AppState.tableData[targetId] = rows || [];
   AppState.tableTotals[targetId] = totalCount === undefined ? (rows || []).length : Number(totalCount) || 0;
@@ -689,7 +542,7 @@ function renderStoreTablePage(targetId) {
   const totalCount = Number(AppState.tableTotals[targetId] || rows.length);
   const note = totalCount > rows.length ? ' · ' + numberFormat(totalCount) + ' hasil, gunakan filter untuk mempersempit' : '';
   const pagination = '<div class="table-pagination store-list-pagination"><span>' + numberFormat(startNumber) + '–' + numberFormat(Math.min(page * pageSize, rows.length)) + ' dari ' + numberFormat(rows.length) + ' toko' + note + '</span><div class="pagination-actions" data-html2canvas-ignore="true"><button class="page-control" data-target="' + targetId + '" data-next="' + (page - 1) + '" onclick="changeTablePage(this.dataset.target,this.dataset.next)" ' + (page <= 1 ? 'disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button><span>Halaman ' + page + ' / ' + totalPages + '</span><button class="page-control" data-target="' + targetId + '" data-next="' + (page + 1) + '" onclick="changeTablePage(this.dataset.target,this.dataset.next)" ' + (page >= totalPages ? 'disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></div></div>';
-  if (targetId === 'dataTableContainer') {
+  if (targetId === 'dataTableContainer' || targetId === 'dashboardStoreRows') {
     const cols = [
       ['Kode Toko', r => r.kode_toko], ['Nama Toko', r => r.nama_toko], ['Cabang', r => r.nama_cabang],
       ['AC', r => r.ac], ['AM', r => r.am], ['IKTS', r => statusBadge(r.ikts)],
@@ -699,9 +552,9 @@ function renderStoreTablePage(targetId) {
       ['%Late', r => sourcePercentLabel(r.pct_late)], ['Komplain', r => numberFormat(r.komplain)],
       ['Fulfillment', r => displayMetric(r,'fulfillment')]
     ];
-    target.innerHTML = '<div class="excel-table-wrap"><table class="excel-store-table"><thead><tr><th>No.</th>' + cols.map(c => '<th>'+c[0]+'</th>').join('') + '</tr></thead><tbody>' +
+    target.innerHTML = '<div class="excel-table-wrap" tabindex="0" role="region" aria-label="Tabel data toko, geser untuk kolom lainnya"><table class="excel-store-table"><thead><tr><th>No.</th>' + cols.map(c => '<th>'+c[0]+'</th>').join('') + '</tr></thead><tbody>' +
       pageRows.map((r,i) => '<tr><td class="excel-rownum">'+(startNumber+i)+'</td>' + cols.map(c => '<td>'+ (c[0] === 'IKTS' ? c[1](r) : escapeHtml(String(c[1](r) ?? '–'))) + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table></div>' + pagination;
+      '</tbody></table></div>' + (targetId === 'dashboardStoreRows' && totalPages === 1 && !note ? '' : pagination);
   } else {
     target.innerHTML = '<div class="store-list">' + pageRows.map(renderStoreRow).join('') + '</div>' + pagination;
   }
@@ -1027,7 +880,7 @@ function buildDataExportTableMarkup(rows) {
     '</tr>').join('') + '</tbody></table></div>';
 }
 
-async function exportDataTableImage(format) {
+async function exportDataTableImage(format, fromDashboard = false) {
   if (!AppState.sessionToken) {
     showToast('Sesi berakhir', 'Silakan login kembali sebelum mengekspor data.', 'warning');
     return;
@@ -1037,7 +890,7 @@ async function exportDataTableImage(format) {
     return;
   }
 
-  const scope = (document.getElementById('dataExportScope') || {}).value || 'all';
+  const scope = fromDashboard ? 'filtered' : (document.getElementById('dataExportScope') || {}).value || 'all';
   const filters = {
     periodId: (document.getElementById('dataPeriod') || {}).value || 'ALL',
     sort: (document.getElementById('dataSort') || {}).value || 'ontime_desc'
@@ -1057,6 +910,8 @@ async function exportDataTableImage(format) {
     filters.sort = 'ontime_desc';
   }
 
+  if (fromDashboard) Object.assign(filters, AppState.currentFilters, {sort:'ontime_desc'});
+
   let exportHost = null;
   setLoading(true);
   try {
@@ -1073,7 +928,8 @@ async function exportDataTableImage(format) {
     const rows = result.data.rows || [];
     if (!rows.length) throw new Error('Tidak ada data toko untuk cakupan ekspor ini.');
 
-    const source = document.getElementById('dataTableExport');
+    if (Number(result.data.total || rows.length) > rows.length) throw new Error('Hasil lebih dari batas 1.000 toko. Persempit filter sebelum ekspor lengkap.');
+    const source = document.getElementById(fromDashboard ? 'dashboardStoreExport' : 'dataTableExport');
     if (!source) throw new Error('Area Data Toko tidak ditemukan.');
 
     exportHost = document.createElement('div');
@@ -1082,15 +938,15 @@ async function exportDataTableImage(format) {
     const clone = source.cloneNode(true);
     clone.id = 'dataTableExportImageClone';
     clone.style.cssText += ';display:block;width:max-content;min-width:1500px;max-width:none;padding:24px;background:#fff;color:#20242b;overflow:visible;';
-    const actions = clone.querySelector('.data-export-actions');
+    const actions = clone.querySelector('.heading-actions');
     if (actions) actions.remove();
     const controls = clone.querySelector('.data-search-panel');
     if (controls) controls.remove();
-    const count = clone.querySelector('#dataCount');
+    const count = clone.querySelector(fromDashboard ? '#dashboardTablePeriodLabel' : '#dataCount');
     if (count) count.textContent = rows.length + ' toko · ' + (result.data.period ? dateLabel(result.data.period.tanggal_laporan) : 'Periode terpilih');
     const hint = clone.querySelector('.table-meta span:last-child');
     if (hint) hint.textContent = scope === 'all' ? 'Seluruh toko dalam periode' : 'Sesuai filter aktif';
-    const tableContainer = clone.querySelector('#dataTableContainer');
+    const tableContainer = clone.querySelector(fromDashboard ? '#dashboardStoreRows' : '#dataTableContainer');
     if (!tableContainer) throw new Error('Tabel Data Toko tidak ditemukan.');
     tableContainer.innerHTML = buildDataExportTableMarkup(rows);
     tableContainer.style.cssText = 'width:max-content;min-width:100%;max-width:none;overflow:visible;border:1px solid #dce1e7;border-radius:12px;background:#fff;';

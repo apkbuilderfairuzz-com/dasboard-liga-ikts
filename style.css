@@ -1053,3 +1053,137 @@ html[data-theme="light"] {
 .global-loading .loader-motor{position:relative;z-index:1;width:69px;height:85px;object-fit:contain;border-radius:0;background:transparent;}
 @media(max-width:480px){.global-loading:not(.hidden){padding:16px}.global-loading .loader-card{width:204px;min-height:190px;padding:17px 15px;border-radius:20px}.global-loading .loader-visual{width:96px;height:96px}.global-loading .loader-motor{width:64px;height:79px}}
 
+
+/* v1.2.0 — tata letak Beranda mengacu pada referensi SAPA / IKTS. */
+.ikts-dashboard-mode{--frame:#c80d2b;--overview-bg:linear-gradient(145deg,#f7f7f9 60%,#f8e7eb 100%);background:var(--frame);padding:5px;min-height:100dvh}
+html[data-theme="dark"] .ikts-dashboard-mode{--frame:#7c182b;--overview-bg:linear-gradient(145deg,#292f38 60%,#39272f 100%)}
+.ikts-dashboard-mode .workspace{margin-left:0;min-height:calc(100dvh - 10px)}
+.ikts-dashboard-mode .topbar{height:58px;padding:0 clamp(16px,3.4vw,54px);background:var(--surface);border-radius:26px 26px 0 0;border-bottom:1px solid var(--line);box-shadow:0 2px 8px #29242d0d}
+.ikts-dashboard-mode .topbar-left{gap:16px}
+.ikts-dashboard-mode .topbar-context strong{font-size:clamp(13px,1.6vw,21px);margin-top:2px;letter-spacing:-.025em}
+.ikts-dashboard-mode .topbar-overline{font-size:10px;letter-spacing:.13em;color:var(--muted)}
+.ikts-dashboard-mode .topbar-status,.ikts-dashboard-mode .admin-label{display:none}
+.ikts-dashboard-mode .mobile-menu-toggle{display:grid;place-items:center;flex:0 0 auto;width:40px;height:40px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);font-size:23px;box-shadow:0 2px 8px #20242b0e}
+.ikts-dashboard-mode .topbar-icon-btn{border-radius:50%;width:39px;height:39px}
+.ikts-dashboard-mode .admin-avatar{width:40px;height:40px;background:#c80b2d;font-size:15px}
+.ikts-dashboard-mode .sidebar{z-index:150;width:min(290px,86vw);transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility .25s;box-shadow:none;overflow:auto}
+.ikts-dashboard-mode .sidebar.sidebar-open{transform:translateX(0);visibility:visible;box-shadow:18px 0 45px rgba(0,0,0,.27)}
+.ikts-dashboard-mode .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:140;background:#15192288;opacity:0;pointer-events:none;transition:opacity .2s}
+.ikts-dashboard-mode .sidebar-backdrop.show{opacity:1;pointer-events:auto}
+.ikts-dashboard-mode .main-content{padding:0;min-height:0;overflow:visible}
+.ikts-dashboard-page{max-width:none;margin:0}
+.ikts-overview{display:grid;grid-template-columns:minmax(0,47fr) minmax(0,53fr);gap:clamp(12px,1.5vw,24px);background:var(--overview-bg);padding:14px clamp(16px,3vw,48px) 14px;border-radius:0 0 28px 28px;align-items:start}
+.ikts-overview-left{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ikts-overview .dashboard-welcome{margin:0;min-height:clamp(200px,15.5vw,249px);padding:clamp(17px,2vw,33px);border-radius:21px;background:linear-gradient(110deg,#a9002d 0%,#d10a30 55%,#ef352c 100%);box-shadow:0 7px 16px #a5002526}
+.ikts-overview .welcome-copy{width:67%;min-width:0}
+.ikts-overview .welcome-product{font-size:clamp(11px,1vw,14px);letter-spacing:.045em;gap:10px}
+.ikts-overview .welcome-brand-mark{width:31px;height:31px;font-size:19px;border-radius:9px}
+.ikts-overview .dashboard-welcome h1{font-size:clamp(28px,2.65vw,43px);margin:12px 0 7px;line-height:1.12;letter-spacing:-.035em}
+.ikts-overview .welcome-role{font-size:clamp(11px,1.1vw,15px);padding:4px 9px}
+.ikts-overview .welcome-copy p{font-size:clamp(12px,1.1vw,16px);margin:11px 0 7px;font-weight:650}
+.ikts-overview .welcome-context{font-size:clamp(10px,.95vw,14px);color:#fff2ef}
+.ikts-overview .welcome-art{width:50%;background-image:linear-gradient(90deg,#be0d2a 0%,#be0d2a00 25%),var(--retail-art);background-position:right center;background-size:cover}
+.ikts-overview .welcome-profile{top:10px;right:12px;width:43px;height:43px;font-size:22px}
+.ikts-overview .dashboard-filters{margin:0;border-radius:14px;box-shadow:0 4px 12px #24242c12}
+.ikts-overview .dashboard-filters summary{padding:10px 15px;min-height:44px;font-size:14px}
+.ikts-overview .dashboard-filters summary>span:first-child{flex-shrink:0}
+.ikts-overview .filter-context{font-size:12px;max-width:55%}
+.ikts-overview .dashboard-filters .filter-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:13px}
+.ikts-overview .dashboard-filters .filter-bar label{min-width:0}
+.ikts-overview .dashboard-filters .filter-bar select{width:100%;min-width:0}
+.ikts-overview .dashboard-filters .search-filter{grid-column:1 / -1}
+.ikts-inline-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:25px;box-shadow:0 5px 14px #27242f12}
+.ikts-inline-nav .nav-item{justify-content:center;gap:7px;min-height:40px;border-radius:19px;padding:4px 3px;white-space:nowrap;font-size:clamp(10px,.85vw,13px);font-weight:750}
+.ikts-inline-nav .nav-item i{font-size:19px;width:auto;line-height:1;color:var(--muted)}
+.ikts-inline-nav .nav-item.active{background:var(--red-soft);color:var(--red);box-shadow:none}
+.ikts-inline-nav .nav-item.active i{color:var(--red)}
+.ikts-inline-nav .nav-item:hover{transform:none;background:var(--surface-2)}
+.ikts-overview .performance-summary{min-width:0;margin:0;padding:9px 14px 10px;border-radius:20px;box-shadow:0 5px 17px #24242c12}
+.ikts-overview .summary-heading{margin-bottom:8px;gap:8px}
+.ikts-overview .summary-heading-title .feature-icon{width:45px;height:45px;border-radius:13px}
+.ikts-overview .summary-heading h2{font-size:clamp(18px,1.5vw,23px)}
+.ikts-overview .summary-heading p{font-size:clamp(10px,.95vw,13px);margin:0}
+.ikts-overview .summary-link{font-size:clamp(11px,1vw,14px);gap:5px}
+.ikts-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.ikts-kpi-grid .summary-tile{min-height:clamp(95px,7vw,115px);padding:7px 4px;gap:3px;border-radius:12px;background:var(--surface-3);box-shadow:0 1px 3px #22252d0b,inset 0 1px 0 #ffffff30}
+.ikts-kpi-grid .summary-tile .feature-icon{width:35px;height:35px;border-radius:10px;font-size:18px}
+.ikts-kpi-grid .summary-tile strong{font-size:clamp(19px,1.7vw,27px);line-height:1.13;max-width:100%}
+.ikts-kpi-grid #spdValue{font-size:clamp(15px,1.45vw,23px)}
+.ikts-kpi-grid .summary-tile>span:not(.feature-icon){font-size:clamp(10px,.9vw,13px);color:var(--text)}
+.ikts-kpi-grid .summary-tile small{font-size:clamp(9px,.77vw,11px);line-height:1.1;text-align:center;color:var(--muted)}
+.ikts-overview .summary-period{margin:8px 2px 0;font-size:clamp(10px,.86vw,12px);font-weight:650}
+.ikts-data-panel{background:var(--surface);border-radius:26px;margin:5px 0 0;padding:11px clamp(12px,2.1vw,32px) 22px;box-shadow:0 3px 12px #66141e15}
+.ikts-dashboard-page #dashboardStoreExport{margin-top:5px}
+.ikts-data-heading{margin:0 0 5px;align-items:center;gap:8px}
+.ikts-data-heading .eyebrow{font-size:10px;letter-spacing:.065em;margin:0;color:var(--red)}
+.ikts-data-heading h1{font-size:clamp(21px,1.8vw,28px);letter-spacing:-.03em}
+.ikts-data-heading .muted{margin:2px 0 0;font-size:12px}
+.ikts-data-heading .heading-actions{gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.ikts-data-heading .btn-outline{min-height:35px;padding:0 11px;font-size:11px}
+.ikts-data-heading .btn-text{min-height:35px;white-space:nowrap;font-size:11px}
+.ikts-table-meta{margin:4px 0;display:flex;justify-content:space-between;color:var(--muted);font-size:11px;gap:8px}
+.ikts-table-container{min-width:0;width:100%}
+.ikts-table-container .excel-table-wrap{border-radius:10px;box-shadow:0 3px 9px #29242d16;max-width:100%}
+.ikts-table-container .excel-store-table{min-width:1120px;width:100%;font-size:clamp(10px,.75vw,12px);font-weight:650}
+.ikts-table-container .excel-store-table th,.ikts-table-container .excel-store-table td{padding:5px 7px;border-right:1px solid var(--line);line-height:1.4}
+.ikts-table-container .excel-store-table th{background:var(--surface-3);color:var(--text);font-weight:800;text-align:left}
+.ikts-table-container .excel-store-table td .status-pill{font-size:10px;padding:2px 7px}
+.ikts-table-container .excel-store-table tbody tr:nth-child(even){background:var(--surface-2)}
+.ikts-table-container .table-pagination{border:0}
+@media(max-width:1080px){
+ .ikts-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding-inline:14px;gap:12px}
+ .ikts-inline-nav .nav-item{gap:4px;font-size:10px}
+ .ikts-inline-nav .nav-item i{font-size:17px}
+}
+@media(max-width:900px){
+ .ikts-overview{grid-template-columns:minmax(0,1fr);padding:12px 14px 16px}
+ .ikts-overview .dashboard-welcome{min-height:195px}
+ .ikts-overview .welcome-art{width:47%}
+ .ikts-overview .performance-summary{padding:13px}
+ .ikts-inline-nav .nav-item{font-size:12px}
+ .ikts-kpi-grid .summary-tile{min-height:105px}
+ .ikts-kpi-grid .summary-tile strong{font-size:23px}
+}
+@media(max-width:720px){
+ .ikts-dashboard-mode{padding:4px}
+ .ikts-dashboard-mode .topbar{height:59px;padding:0 12px;border-radius:19px 19px 0 0}
+ .ikts-dashboard-mode .topbar-left{gap:8px;min-width:0}
+ .ikts-dashboard-mode .topbar-context{min-width:0}
+ .ikts-dashboard-mode .topbar-context strong{max-width:none;white-space:normal;font-size:13px}
+ .ikts-dashboard-mode .topbar-overline{font-size:8px;letter-spacing:.08em}
+ .ikts-dashboard-mode .topbar-actions{gap:7px;flex:0 0 auto}
+ .ikts-dashboard-mode .mobile-menu-toggle,.ikts-dashboard-mode .topbar-icon-btn,.ikts-dashboard-mode .admin-avatar{width:35px;height:35px}
+ .ikts-dashboard-mode .main-content{padding:0 0 calc(77px + env(safe-area-inset-bottom))}
+ .ikts-overview{padding:10px;gap:10px;border-radius:0 0 20px 20px}
+ .ikts-overview-left{gap:8px}
+ .ikts-inline-nav{display:none}
+ .ikts-overview .dashboard-welcome{min-height:178px;padding:14px;border-radius:17px}
+ .ikts-overview .welcome-copy{width:68%}
+ .ikts-overview .welcome-art{width:47%;background-position:center}
+ .ikts-overview .dashboard-welcome h1{font-size:28px}
+ .ikts-overview .welcome-product{font-size:11px}
+ .ikts-overview .welcome-brand-mark{width:25px;height:25px;font-size:15px}
+ .ikts-overview .welcome-profile{width:34px;height:34px;font-size:18px}
+ .ikts-overview .welcome-copy p{font-size:11px}
+ .ikts-overview .welcome-context{font-size:10px}
+ .ikts-overview .dashboard-filters summary{padding:9px 11px;font-size:12px;gap:5px}
+ .ikts-overview .filter-context{font-size:10px;max-width:43%}
+ .ikts-overview .performance-summary{padding:11px 9px}
+ .ikts-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .ikts-kpi-grid .summary-tile{min-height:92px;gap:3px}
+ .ikts-kpi-grid .summary-tile strong{font-size:23px}
+ .ikts-kpi-grid #spdValue{font-size:20px}
+ .ikts-kpi-grid .summary-tile .feature-icon{width:30px;height:30px;font-size:16px}
+ .ikts-data-panel{padding:11px 9px 16px;border-radius:18px}
+ .ikts-data-heading{flex-wrap:wrap}
+ .ikts-data-heading .heading-actions{justify-content:flex-start}
+ .ikts-data-heading .btn-outline,.ikts-data-heading .btn-text{min-height:38px}
+ .ikts-table-container .excel-store-table th,.ikts-table-container .excel-store-table td{padding:8px}
+ .ikts-dashboard-mode .bottom-nav:not(.hidden){border-radius:17px 17px 0 0}
+}
+@media(prefers-reduced-motion:reduce){.ikts-dashboard-mode .sidebar,.ikts-dashboard-mode .sidebar-backdrop,.ikts-inline-nav .nav-item{transition:none}}
+@media(max-width:720px){
+ .app-root.ikts-dashboard-mode:not(.auth-mode) .main-content{padding:0 0 calc(77px + env(safe-area-inset-bottom))}
+}
+.ikts-table-container .excel-table-wrap:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ikts-inline-nav .nav-item:focus-visible,.ikts-overview .summary-action:focus-visible{outline:3px solid var(--blue);outline-offset:1px}

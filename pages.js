@@ -1,5 +1,5 @@
 /* Template asli, tanpa data operasional. */
-const APP_VERSION = '1.1.1 GitHub';
+const APP_VERSION = '1.2.1 GitHub';
 function buildPageHtml_(page) {
   switch (page) {
     case 'login': return buildLoginPage_();
@@ -48,7 +48,9 @@ function buildLoginPage_() {
 
 function buildDashboardPage_() {
   return `
-    <section class="page-shell" id="dashboardPage">
+    <section class="page-shell ikts-dashboard-page" id="dashboardPage">
+      <div class="ikts-overview">
+        <div class="ikts-overview-left">
       <header class="dashboard-welcome">
         <div class="welcome-copy">
           <div class="welcome-product"><span class="welcome-brand-mark">S</span> SAPA / IKTS</div>
@@ -72,72 +74,46 @@ function buildDashboardPage_() {
         <button class="btn-filter-reset" onclick="resetDashboardFilters()" title="Reset filter"><i class="bi bi-arrow-counterclockwise"></i></button>
       </div>
       </details>
-      <div id="dashboardCapture" class="dashboard-capture">
+          <nav class="ikts-inline-nav" aria-label="Navigasi cepat" data-html2canvas-ignore="true">
+            <button class="nav-item active" data-page="dashboard" onclick="navigateTo('dashboard')"><i class="bi bi-house-door-fill"></i><span>Beranda</span></button>
+            <button class="nav-item" data-page="data" onclick="openDashboardStores()"><i class="bi bi-shop"></i><span>Data Toko</span></button>
+            <button class="nav-item" data-page="ranking" onclick="navigateTo('ranking')"><i class="bi bi-trophy"></i><span>Ranking</span></button>
+            <button class="nav-item" data-page="upload" onclick="navigateTo('upload')"><i class="bi bi-cloud-arrow-up"></i><span>Upload</span></button>
+            <button class="nav-item more-tab" onclick="toggleMobileMenu()" aria-label="Menu lainnya"><i class="bi bi-grid"></i><span>Lainnya</span></button>
+          </nav>
+        </div>
         <section class="surface-card performance-summary">
           <div class="summary-heading">
             <div class="summary-heading-title"><span class="feature-icon red-icon"><i class="bi bi-bar-chart-fill"></i></span><div><h2>Ringkasan IKTS</h2><p id="orderSubtext">Menunggu data toko</p></div></div>
             <button class="btn-text summary-link" onclick="openDashboardStores()">Data toko <i class="bi bi-chevron-right"></i></button>
           </div>
-          <div class="summary-primary">
+          <div class="ikts-kpi-grid">
             <article class="summary-tile"><span class="feature-icon blue-icon"><i class="bi bi-bag-check-fill"></i></span><strong id="totalOrderValue">–</strong><span>Total Order</span></article>
             <article class="summary-tile"><span class="feature-icon green-icon"><i class="bi bi-check-circle-fill"></i></span><strong id="onTimeValue">–</strong><span>On Time</span></article>
             <article class="summary-tile"><span class="feature-icon amber-icon"><i class="bi bi-clock-history"></i></span><strong id="lateValue">–</strong><span>Late</span></article>
-          </div>
-          <div class="summary-secondary">
+
             <button class="summary-tile summary-action" onclick="openDashboardStores('top')"><span class="feature-icon amber-icon"><i class="bi bi-trophy-fill"></i></span><strong id="winnerCount">–</strong><span>Toko Winner</span><small id="winnerShare">Menunggu data</small></button>
             <button class="summary-tile summary-action" onclick="openDashboardStores('priority')"><span class="feature-icon red-icon"><i class="bi bi-flag-fill"></i></span><strong id="loserCount">–</strong><span>Toko Loser</span><small id="loserShare">Menunggu data</small></button>
             <article class="summary-tile"><span class="feature-icon red-icon"><i class="bi bi-chat-square-dots-fill"></i></span><strong id="complaintCount">–</strong><span>Komplain</span><small id="complaintNote">Total komplain</small></article>
             <article class="summary-tile"><span class="feature-icon blue-icon"><i class="bi bi-graph-up-arrow"></i></span><strong id="spdValue">–</strong><span>SPD rata-rata</span><small>Nilai Excel</small></article>
-            <article class="summary-tile"><span class="feature-icon violet-icon"><i class="bi bi-receipt-cutoff"></i></span><strong id="stdValue">–</strong><span>STD rata-rata</span><small>Nilai Excel</small></article>
+            <article class="summary-tile"><span class="feature-icon violet-icon"><i class="bi bi-percent"></i></span><strong id="ontimeRateValue">–</strong><span>%Ontime</span><small>On Time / Total Order</small></article>
           </div>
           <div class="summary-period"><i class="bi bi-calendar-check"></i> Tanggal data aktif: <strong id="winnerPeriod">Belum tersedia</strong></div>
         </section>
-        <section class="dashboard-shortcuts" aria-label="Akses cepat" data-html2canvas-ignore="true">
-          <button class="shortcut-button" onclick="navigateTo('data')"><span class="feature-icon blue-icon"><i class="bi bi-shop"></i></span><span>Data Toko</span></button>
-          <button class="shortcut-button" onclick="navigateTo('ranking')"><span class="feature-icon amber-icon"><i class="bi bi-trophy-fill"></i></span><span>Ranking Toko</span></button>
-          <button class="shortcut-button" onclick="navigateTo('upload')"><span class="feature-icon green-icon"><i class="bi bi-file-earmark-spreadsheet-fill"></i></span><span>Upload Excel</span></button>
-          <button class="shortcut-button" onclick="navigateTo('masters')"><span class="feature-icon violet-icon"><i class="bi bi-database-fill-gear"></i></span><span>Master Data</span></button>
-          <button class="shortcut-button" onclick="navigateTo('settings')"><span class="feature-icon red-icon"><i class="bi bi-gear-fill"></i></span><span>Pengaturan</span></button>
-        </section>
-        <section id="dashboardStoreExport" class="store-export-shell">
-          <div class="section-heading table-heading"><div><h2>Ringkasan performa toko</h2><p class="muted" id="dashboardTablePeriodLabel">Pilih kategori untuk melihat toko.</p></div>
-            <div class="table-export-toolbar" data-html2canvas-ignore="true">
-              <button class="btn-outline btn-export-image" onclick="exportSectionImage('dashboardStoreExport','png','RINGKASAN_PERFORMA_TOKO')"><i class="bi bi-image"></i> PNG</button>
-              <button class="btn-outline btn-export-image" onclick="exportSectionImage('dashboardStoreExport','jpg','RINGKASAN_PERFORMA_TOKO')"><i class="bi bi-image"></i> JPG</button>
-              <button class="btn-text" onclick="openDashboardStores()">Lihat semua data <i class="bi bi-arrow-up-right"></i></button>
-            </div>
-          </div>
-          <div id="dashboardStoreTable" class="surface-card table-card store-monitor">
-            <div class="store-monitor-toolbar">
-              <div class="store-segments" aria-label="Kategori ringkasan">
-                <button type="button" class="store-segment active" data-store-mode="priority" aria-pressed="true" onclick="setStoreMode('priority')"><i class="bi bi-flag-fill"></i> Prioritas <b id="priorityStoreCount">0</b></button>
-                <button type="button" class="store-segment" data-store-mode="top" aria-pressed="false" onclick="setStoreMode('top')"><i class="bi bi-trophy-fill"></i> Winner <b id="topStoreCount">0</b></button>
-                <button type="button" class="store-segment" data-store-mode="all" aria-pressed="false" onclick="setStoreMode('all')">Semua <b id="allStoreCount">0</b></button>
-              </div>
-              <div class="search-field store-quick-search" data-html2canvas-ignore="true"><i class="bi bi-search"></i><input id="dashboardStoreSearch" aria-label="Cari toko dalam ringkasan" placeholder="Cari kode atau nama toko" oninput="searchDashboardStores(this.value)"></div>
-            </div>
-            <div id="dashboardStoreRows"><div class="table-empty">Memuat data toko...</div></div>
-          </div>
-        </section>
-        <div class="section-heading"><div><h2>Rasio kinerja</h2></div></div>
-        <div class="gauge-grid dashboard-gauges">
-          <article class="gauge-card surface-card"><div class="gauge-heading"><span>On Time Delivery</span><i class="bi bi-truck"></i></div><div class="gauge-wrap"><canvas id="gaugeOnTime"></canvas><strong id="gaugeOnTimeValue">–</strong></div><small class="gauge-caption">Rasio terhadap Total Order</small></article>
-          <article class="gauge-card surface-card"><div class="gauge-heading"><span>Late Order</span><i class="bi bi-clock-history"></i></div><div class="gauge-wrap"><canvas id="gaugeLate"></canvas><strong id="gaugeLateValue">–</strong></div><small class="gauge-caption">Rasio terhadap Total Order</small></article>
-          <article class="gauge-card surface-card"><div class="gauge-heading"><span>Fulfillment</span><i class="bi bi-box-seam"></i></div><div class="gauge-wrap"><canvas id="gaugeFulfillment"></canvas><strong id="gaugeFulfillmentValue">–</strong></div><small class="gauge-caption" id="fulfillmentCaption">Nilai sumber, satuan belum dikonfirmasi</small></article>
-        </div>
-        <div class="section-heading"><div><p class="eyebrow">PERFORMANCE OVERVIEW</p><h2>Pergerakan indikator</h2></div><span class="section-note" id="trendCaption">Riwayat tanggal data</span></div>
-        <div class="chart-grid">
-          <article class="chart-card surface-card"><div class="card-heading"><div><h3>Tren On Time Delivery</h3><p>Persentase berdasarkan total order</p></div><span class="chart-tag">%</span></div><div class="chart-area"><canvas id="trendOnTimeChart"></canvas></div></article>
-          <article class="chart-card surface-card"><div class="card-heading"><div><h3>Volume Order</h3><p>On Time dibandingkan Late</p></div><span class="chart-tag">ORDER</span></div><div class="chart-area"><canvas id="orderChart"></canvas></div></article>
-          <article class="chart-card surface-card"><div class="card-heading"><div><h3>Distribusi IKTS</h3><p>Jumlah toko berdasarkan kategori sumber</p></div><span class="chart-tag">TOKO</span></div><div class="chart-area chart-area-short"><canvas id="iktsChart"></canvas></div></article>
-          <article class="chart-card surface-card"><div class="card-heading"><div><h3>Komplain per Periode</h3><p>Perubahan jumlah komplain</p></div><span class="chart-tag">KASUS</span></div><div class="chart-area"><canvas id="complaintChart"></canvas></div></article>
-        </div>
-        <div class="insight-estimate-grid">
-          <article class="insight-card surface-card"><div class="card-heading"><div><p class="eyebrow">AUTOMATED OBSERVATION</p><h3>Insight Otomatis</h3></div><i class="bi bi-lightbulb"></i></div><div id="insightList" class="insight-list"><div class="empty-inline">Insight akan muncul setelah data tersedia.</div></div></article>
-          <article class="estimate-card surface-card"><div class="card-heading"><div><p class="eyebrow">FORECAST</p><h3>Best Estimate</h3></div><span class="estimate-method">WMA · 7 tanggal data</span></div><div id="estimateList" class="estimate-list"><div class="empty-inline">Estimasi memerlukan minimal dua snapshot valid.</div></div></article>
-        </div>
-      </div>
 
+      </div>
+      <section id="dashboardStoreExport" class="ikts-data-panel store-export-shell">
+        <div class="page-heading ikts-data-heading">
+          <div><p class="eyebrow">DATA MANAGEMENT</p><h1>Data Toko</h1><p class="muted">Cari, urutkan, dan analisis indikator per toko.</p></div>
+          <div class="heading-actions" data-html2canvas-ignore="true">
+            <button class="btn-outline btn-export-image" onclick="exportDataTableImage('png',true)" aria-label="Unduh tabel lengkap PNG"><i class="bi bi-image"></i> PNG</button>
+            <button class="btn-outline btn-export-image" onclick="exportDataTableImage('jpg',true)" aria-label="Unduh tabel lengkap JPG"><i class="bi bi-image"></i> JPG</button>
+            <button class="btn-text" onclick="openDashboardStores()">Detail <i class="bi bi-chevron-right"></i></button>
+          </div>
+        </div>
+        <div class="table-meta ikts-table-meta"><span id="dashboardTablePeriodLabel">Memuat data toko...</span><span>Sesuai filter aktif</span></div>
+        <div id="dashboardStoreRows" class="ikts-table-container"><div class="table-empty">Memuat data toko...</div></div>
+      </section>
     </section>`;
 }
 
